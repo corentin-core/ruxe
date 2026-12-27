@@ -25,9 +25,32 @@ use crate::{HasSlice, Reducer, ReducerOutput, SliceReducer};
 ///
 /// # Example
 ///
-/// ```ignore
-/// let root = SequentialRootReducer::new((solar_reducer, battery_reducer, meter_reducer));
-/// let output = root.reduce(&state, &event);
+/// ```
+/// use ruxe::{HasSlice, Reducer, SequentialRootReducer, SliceReducer};
+///
+/// struct Message(String);
+/// impl HasSlice<String> for Message {
+///     fn slice(&mut self) -> &mut String {
+///         &mut self.0
+///     }
+/// }
+///
+/// struct Append(&'static str);
+/// impl SliceReducer for Append {
+///     type Slice = String;
+///     type Event = ();
+///
+///     fn reduce(&self, text: &mut String, _: &()) -> Vec<()> {
+///         text.push_str(self.0);
+///         Vec::new()
+///     }
+/// }
+///
+/// // Both reducers write to the same slice, in tuple order.
+/// let root = SequentialRootReducer::new((Append("Hello, "), Append("world!")));
+/// let mut message = Message(String::new());
+/// assert!(root.reduce(&mut message, &()).is_empty());
+/// assert_eq!(message.0, "Hello, world!");
 /// ```
 ///
 /// # Arity
