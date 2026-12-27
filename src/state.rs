@@ -16,8 +16,9 @@ pub trait HasSlice<T> {
 /// Declares the exhaustive list of slices a state contains.
 ///
 /// Required by [`crate::ParallelRootReducer`] to walk the state's slices at
-/// compile time and match each one to a reducer. The state must also
-/// implement [`HasSlice<T>`] for every `T` in [`Self::Slices`].
+/// compile time and match each one to a reducer. Return a mutable reference
+/// to each slice from [`Self::to_slices`]. [`HasSlice`] is used by the
+/// [`crate::SequentialRootReducer`] instead.
 ///
 /// # Why declare it
 ///
@@ -35,10 +36,27 @@ pub trait HasSlice<T> {
 ///
 /// # Example
 ///
-/// ```ignore
-/// impl StateSlices for AppState {
-///     type Slices = ruxe::HList!(CounterSlice, UserSlice);
+/// ```
+/// use ruxe::{HList, IntoHList, StateSlices};
+///
+/// struct AppState {
+///     count: u32,
+///     active: bool,
 /// }
+///
+/// impl StateSlices for AppState {
+///     type Slices<'s> = HList!(&'s mut u32, &'s mut bool);
+///
+///     fn to_slices(&mut self) -> Self::Slices<'_> {
+///         (&mut self.count, &mut self.active).into_hlist()
+///     }
+/// }
+///
+/// let mut state = AppState { count: 0, active: false };
+/// let slices = state.to_slices();
+/// *slices.head += 1;
+/// *slices.tail.head = true;
+/// assert_eq!((state.count, state.active), (1, true));
 /// ```
 pub trait StateSlices {
     /// The HList of slice types this state contains, in declaration order.

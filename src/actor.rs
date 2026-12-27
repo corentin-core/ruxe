@@ -238,16 +238,33 @@ impl<S, E, P: Publish<S>> ActorLoop<S, E, P> {
 ///
 /// # Example
 ///
-/// ```ignore
-/// let (handle, actor_loop) = init_actor_loop(store, 32);
+/// ```
+/// use ruxe::{init_actor_loop, Reducer, Store};
 ///
-/// // Move cloned handles into your own tasks — ruxe never spawns.
-/// let mut producer = handle.clone();
-/// tokio::spawn(async move { producer.dispatch(event).await });
-/// drop(handle); // run() only ends once every handle is dropped
+/// struct Add;
+/// impl Reducer<u32> for Add {
+///     type Event = u32;
 ///
-/// // run()'s future is not Send — await it here rather than spawning it.
-/// let store = actor_loop.run().await?;
+///     fn reduce(&self, total: &mut u32, value: &u32) -> Vec<u32> {
+///         *total += *value;
+///         Vec::new()
+///     }
+/// }
+///
+/// #[tokio::main(flavor = "current_thread")]
+/// async fn main() {
+///     let store = Store::new(0, Add, vec![], 10);
+///     let (handle, actor_loop) = init_actor_loop(store, 32);
+///
+///     // Spawn the producer, not the non-Send actor loop.
+///     let mut producer = handle.clone();
+///     let task = tokio::spawn(async move { producer.dispatch(5).await });
+///     drop(handle); // run() finishes once all handles are dropped.
+///
+///     let store = actor_loop.run().await.unwrap();
+///     task.await.unwrap().unwrap();
+///     assert_eq!(*store.state(), 5);
+/// }
 /// ```
 #[must_use]
 pub fn init_actor_loop<S, E>(

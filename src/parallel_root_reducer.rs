@@ -31,7 +31,7 @@ use std::marker::PhantomData;
 ///
 /// Each slice reducer runs on a Rayon worker thread, taking a `&mut Slice`
 /// projection of the state. Each may update the slice and produce side
-/// events. The side events are concatenated **in tuple declaration order**
+/// events. The side events are concatenated **in state slice order**
 /// (deterministic, independent of execution order).
 ///
 /// # Bounds
@@ -51,9 +51,46 @@ use std::marker::PhantomData;
 ///
 /// # Example
 ///
-/// ```ignore
-/// let root = ParallelRootReducer::new((solar_reducer, battery_reducer, meter_reducer));
-/// let output = root.reduce(&state, &event);
+/// ```
+/// use ruxe::{HList, IntoHList, ParallelRootReducer, Reducer, SliceReducer, StateSlices};
+///
+/// struct Stats { total: u64, largest: u32 }
+/// impl StateSlices for Stats {
+///     type Slices<'s> = HList!(&'s mut u64, &'s mut u32);
+///
+///     fn to_slices(&mut self) -> Self::Slices<'_> {
+///         (&mut self.total, &mut self.largest).into_hlist()
+///     }
+/// }
+///
+/// struct Sum;
+/// impl SliceReducer for Sum {
+///     type Slice = u64;
+///     type Event = u32;
+///
+///     fn reduce(&self, total: &mut u64, value: &u32) -> Vec<u32> {
+///         *total += u64::from(*value);
+///         Vec::new()
+///     }
+/// }
+///
+/// struct Max;
+/// impl SliceReducer for Max {
+///     type Slice = u32;
+///     type Event = u32;
+///
+///     fn reduce(&self, largest: &mut u32, value: &u32) -> Vec<u32> {
+///         *largest = (*largest).max(*value);
+///         Vec::new()
+///     }
+/// }
+///
+/// // Reducers match slices by type, not by position.
+/// let root = ParallelRootReducer::new((Max, Sum));
+/// let mut stats = Stats { total: 0, largest: 0 };
+/// root.reduce(&mut stats, &5);
+/// root.reduce(&mut stats, &3);
+/// assert_eq!((stats.total, stats.largest), (8, 5));
 /// ```
 ///
 /// # Arity
